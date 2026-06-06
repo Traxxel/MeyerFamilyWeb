@@ -1,0 +1,207 @@
+@page "/projects"
+@attribute [Authorize]
+@inject BrowserApiClient ApiClient
+@inject ISnackbar Snackbar
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Projekte</PageTitle>
+
+@if (_isLoading)
+{
+    <LoadingState Label="Projekte werden geladen" />
+}
+else
+{
+    <MudGrid Spacing="3">
+        <MudItem xs="12" lg="8">
+            <MudPaper Class="section-card pa-5" Elevation="0">
+                <MudText Typo="Typo.h5" Class="mb-3">Projektuebersicht</MudText>
+                <MudTable Items="_projects" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Status</MudTh>
+                        <MudTh>Verantwortlich</MudTh>
+                        <MudTh>Faellig</MudTh>
+                        <MudTh>Archiv</MudTh>
+                        @if (_canEditProjects)
+                        {
+                            <MudTh>Aktionen</MudTh>
+                        }
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Name">@context.Name</MudTd>
+                        <MudTd DataLabel="Status">@context.Status</MudTd>
+                        <MudTd DataLabel="Verantwortlich">@context.OwnerDisplayName</MudTd>
+                        <MudTd DataLabel="Faellig">@(context.DueDateUtc?.ToString("dd.MM.yyyy") ?? "-")</MudTd>
+                        <MudTd DataLabel="Archiv">@(context.IsArchived ? "Ja" : "Nein")</MudTd>
+                        @if (_canEditProjects)
+                        {
+                            <MudTd>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => StartEdit(context))">Bearbeiten</MudButton>
+                                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => DeleteAsync(context.ProjectId))">Loeschen</MudButton>
+                            </MudTd>
+                        }
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" lg="4">
+            <MudPaper Class="section-card pa-5" Elevation="0">
+                <MudText Typo="Typo.h6">@(_editingProjectId.HasValue ? "Projekt bearbeiten" : "Projekt anlegen")</MudText>
+                @if (_canEditProjects)
+                {
+                    <EditForm Model="_projectForm" FormName="project-upsert" OnValidSubmit="SaveAsync">
+                        <DataAnnotationsValidator />
+                        <MudStack Spacing="2" Class="mt-3">
+                            @if (_formError.Length > 0)
+                            {
+                                <MudAlert Severity="Severity.Error">@_formError</MudAlert>
+                            }
+                            <MudTextField T="string" Label="Name" Variant="Variant.Outlined" @bind-Value="_projectForm.Name" For="@(() => _projectForm.Name)" />
+                            <MudTextField T="string" Label="Beschreibung" Variant="Variant.Outlined" Lines="4" @bind-Value="_projectForm.Description" For="@(() => _projectForm.Description)" />
+                            <MudSelect T="string" Label="Status" Variant="Variant.Outlined" @bind-Value="_projectForm.Status">
+                                @foreach (var status in _projectStatuses)
+                                {
+                                    <MudSelectItem Value="@status">@status</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudSelect T="Guid?" Label="Verantwortlich" Variant="Variant.Outlined" @bind-Value="_projectForm.OwnerUserId">
+                                <MudSelectItem T="Guid?" Value="@_noOwner">Nicht gesetzt</MudSelectItem>
+                                @foreach (var user in _projectOwners)
+                                {
+                                    <MudSelectItem T="Guid?" Value="@user.UserId">@user.DisplayName</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudDatePicker Label="Faellig am" Variant="Variant.Outlined" @bind-Date="_dueDateLocal" />
+                            <MudCheckBox T="bool" @bind-Value="_projectForm.IsArchived" Label="Archiviert" />
+                            <ValidationSummary />
+                            <MudStack Row="true" Spacing="2">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit">Speichern</MudButton>
+                                <MudButton Variant="Variant.Text" OnClick="ResetProjectForm">Zuruecksetzen</MudButton>
+                            </MudStack>
+                        </MudStack>
+                    </EditForm>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-3">
+                        Du kannst Projekte sehen, aber nur Manager und Admins duerfen sie aendern.
+                    </MudAlert>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private readonly ProjectUpsertRequest _projectForm = new();
+    private readonly string[] _projectStatuses = ["Planned", "InProgress", "Completed", "Archived"];
+    private IReadOnlyCollection<ProjectResponse> _projects = Array.Empty<ProjectResponse>();
+    private IReadOnlyCollection<ProjectOptionResponse> _projectOwners = Array.Empty<ProjectOptionResponse>();
+    private bool _isLoading = true;
+    private bool _loaded;
+    private bool _canEditProjects;
+    private Guid? _editingProjectId;
+    private readonly Guid? _noOwner = null;
+    private DateTime? _dueDateLocal;
+    private string _formError = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+        _canEditProjects = authState.User.IsInRole("Admin") || authState.User.IsInRole("Manager");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _loaded)
+        {
+            return;
+        }
+
+        _loaded = true;
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _projects = await ApiClient.GetAsync<ProjectResponse[]>("/api/projects");
+
+        if (_canEditProjects)
+        {
+            _projectOwners = await ApiClient.GetAsync<ProjectOptionResponse[]>("/api/projects/options/users");
+        }
+
+        _isLoading = false;
+    }
+
+    private void StartEdit(ProjectResponse project)
+    {
+        _editingProjectId = project.ProjectId;
+        _projectForm.Name = project.Name;
+        _projectForm.Description = project.Description;
+        _projectForm.Status = project.Status;
+        _projectForm.OwnerUserId = project.OwnerUserId;
+        _projectForm.IsArchived = project.IsArchived;
+        _projectForm.DueDateUtc = project.DueDateUtc;
+        _dueDateLocal = project.DueDateUtc?.ToLocalTime();
+        _formError = string.Empty;
+    }
+
+    private async Task SaveAsync()
+    {
+        try
+        {
+            _projectForm.DueDateUtc = _dueDateLocal?.ToUniversalTime();
+
+            if (_editingProjectId.HasValue)
+            {
+                await ApiClient.PutAsync<ProjectUpsertRequest, ProjectResponse>($"/api/projects/{_editingProjectId}", _projectForm);
+                Snackbar.Add("Projekt aktualisiert.", Severity.Success);
+            }
+            else
+            {
+                await ApiClient.PostAsync<ProjectUpsertRequest, ProjectResponse>("/api/projects", _projectForm);
+                Snackbar.Add("Projekt angelegt.", Severity.Success);
+            }
+
+            ResetProjectForm();
+            await LoadAsync();
+        }
+        catch (ApiRequestException exception)
+        {
+            _formError = exception.Errors.Count > 0 ? string.Join(" ", exception.Errors) : exception.Message;
+        }
+    }
+
+    private async Task DeleteAsync(Guid projectId)
+    {
+        try
+        {
+            await ApiClient.DeleteAsync($"/api/projects/{projectId}");
+            Snackbar.Add("Projekt geloescht.", Severity.Success);
+            await LoadAsync();
+            StateHasChanged();
+        }
+        catch (ApiRequestException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private void ResetProjectForm()
+    {
+        _editingProjectId = null;
+        _projectForm.Name = string.Empty;
+        _projectForm.Description = string.Empty;
+        _projectForm.Status = "Planned";
+        _projectForm.OwnerUserId = null;
+        _projectForm.IsArchived = false;
+        _projectForm.DueDateUtc = null;
+        _dueDateLocal = null;
+        _formError = string.Empty;
+    }
+}

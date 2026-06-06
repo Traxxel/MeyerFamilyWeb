@@ -1,0 +1,23 @@
+<MudNavMenu Class="nav-shell">
+    <div class="nav-header">
+        <MudText Typo="Typo.overline" Class="nav-kicker">Arbeitsbereiche</MudText>
+        <MudText Typo="Typo.h6" Class="nav-title">XXXYYYZZZ</MudText>
+        <MudText Typo="Typo.body2" Class="nav-copy">Navigation reagiert jetzt auf Anmeldung und Rollen.</MudText>
+    </div>
+
+    <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Start</MudNavLink>
+    <AuthorizeView>
+        <Authorized Context="authContext">
+            <MudNavLink Href="/dashboard" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+            <MudNavLink Href="/projects" Icon="@Icons.Material.Filled.Folder">Projekte</MudNavLink>
+            <AuthorizeView Roles="Admin">
+                <Authorized Context="adminContext">
+                <MudNavLink Href="/admin/users" Icon="@Icons.Material.Filled.People">Benutzer</MudNavLink>
+                </Authorized>
+            </AuthorizeView>
+        </Authorized>
+        <NotAuthorized>
+            <MudNavLink Href="/login" Icon="@Icons.Material.Filled.Login">Login</MudNavLink>
+        </NotAuthorized>
+    </AuthorizeView>
+</MudNavMenu>

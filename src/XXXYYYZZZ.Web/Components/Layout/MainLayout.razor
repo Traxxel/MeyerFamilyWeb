@@ -1,0 +1,68 @@
+@inherits LayoutComponentBase
+@inject BrowserApiClient ApiClient
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<MudThemeProvider Theme="@XXXYYYZZZ.Web.Theme.AppTheme.Default" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Class="app-bar-shell">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Default" Edge="Edge.Start" OnClick="ToggleDrawer" Class="d-md-none me-2" />
+        <MudText Typo="Typo.h5" Class="app-brand">XXXYYYZZZ</MudText>
+        <MudSpacer />
+        <AuthorizeView>
+            <Authorized Context="authState">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudPaper Class="app-status-chip" Elevation="0">
+                        <MudText Typo="Typo.caption">@GetDisplayName(authState.User)</MudText>
+                    </MudPaper>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Logout" OnClick="LogoutAsync">
+                        Abmelden
+                    </MudButton>
+                </MudStack>
+            </Authorized>
+            <NotAuthorized>
+                <MudPaper Class="app-status-chip" Elevation="0">
+                    <MudText Typo="Typo.caption">Blazor Web App + API auf .NET 10</MudText>
+                </MudPaper>
+            </NotAuthorized>
+        </AuthorizeView>
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="DrawerVariant.Responsive" Class="app-drawer">
+        <NavMenu />
+    </MudDrawer>
+
+    <MudMainContent Class="main-shell">
+        <MudContainer MaxWidth="MaxWidth.False" Class="main-content-frame">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+
+    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+
+    private async Task LogoutAsync()
+    {
+        try
+        {
+            await ApiClient.LogoutAsync();
+            Navigation.NavigateTo("/login", forceLoad: true);
+        }
+        catch (ApiRequestException exception)
+        {
+            Snackbar.Add(exception.Message, Severity.Error);
+        }
+    }
+
+    private static string GetDisplayName(ClaimsPrincipal user) =>
+        user.FindFirst("display_name")?.Value
+        ?? user.Identity?.Name
+        ?? "Angemeldet";
+}

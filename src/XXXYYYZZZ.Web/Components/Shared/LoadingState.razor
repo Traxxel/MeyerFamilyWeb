@@ -1,0 +1,16 @@
+@using MudBlazor
+
+<MudPaper Class="section-card pa-6">
+    <MudStack Spacing="2">
+        <MudText Typo="Typo.overline" Color="Color.Secondary">@Label</MudText>
+        <MudSkeleton Height="22px" Width="55%" Animation="Animation.Wave" />
+        <MudSkeleton Height="16px" Width="100%" Animation="Animation.Wave" />
+        <MudSkeleton Height="16px" Width="86%" Animation="Animation.Wave" />
+        <MudSkeleton Height="120px" Width="100%" Animation="Animation.Wave" Class="mt-2" />
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public string Label { get; set; } = "Laedt Inhalt";
+}

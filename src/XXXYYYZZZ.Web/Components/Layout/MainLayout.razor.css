@@ -1,0 +1,68 @@
+.page {
+    min-height: 100vh;
+}
+
+.app-bar-shell {
+    backdrop-filter: blur(18px);
+    background: rgba(255, 250, 242, 0.92) !important;
+    border-bottom: 1px solid rgba(156, 47, 36, 0.10);
+}
+
+.app-brand {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.app-status-chip {
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(192, 139, 92, 0.14), rgba(49, 82, 91, 0.12));
+    border: 1px solid rgba(49, 82, 91, 0.12);
+    padding: 0.45rem 0.9rem;
+}
+
+.app-drawer {
+    border-right: none !important;
+}
+
+.main-shell {
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at top left, rgba(192, 139, 92, 0.18), transparent 28%),
+        radial-gradient(circle at right 20%, rgba(49, 82, 91, 0.12), transparent 32%),
+        linear-gradient(180deg, #f8f3ea 0%, #f1e8dc 100%);
+}
+
+.main-content-frame {
+    padding: 1.5rem;
+}
+
+@media (min-width: 960px) {
+    .main-content-frame {
+        padding: 2rem 2.5rem 2.5rem;
+    }
+}
+
+#blazor-error-ui {
+    background: #2f241f;
+    bottom: 1rem;
+    color: #fffaf2;
+    display: none;
+    left: 1rem;
+    padding: 0.9rem 1.1rem;
+    position: fixed;
+    right: 1rem;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    z-index: 1500;
+}
+
+#blazor-error-ui .reload {
+    color: #ffd8a8;
+    margin-left: 0.75rem;
+}
+
+#blazor-error-ui .dismiss {
+    cursor: pointer;
+    float: right;
+}

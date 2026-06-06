@@ -1,0 +1,71 @@
+@page "/login"
+@inject BrowserApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Login</PageTitle>
+
+<MudGrid Spacing="3">
+    <MudItem xs="12" md="7" lg="8">
+        <MudPaper Class="hero-panel" Elevation="0">
+            <div class="kicker">Authentifizierung</div>
+            <MudText Typo="Typo.h3" Class="mb-2">Melde dich an, um Dashboard, Projekte und Admin-Bereiche zu nutzen.</MudText>
+            <MudText Typo="Typo.body1" Class="mud-text-secondary">
+                Die Anmeldung laeuft jetzt ueber die API. Nach erfolgreichem Login wird die gemeinsame Session fuer Web und API aktiviert.
+            </MudText>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="5" lg="4">
+        <MudPaper Class="section-card pa-5" Elevation="0">
+            <EditForm Model="_request" FormName="login" OnValidSubmit="LoginAsync">
+                <DataAnnotationsValidator />
+                <MudStack Spacing="2">
+                    <MudText Typo="Typo.overline" Color="Color.Primary">Anmeldung</MudText>
+                    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Filled">@_errorMessage</MudAlert>
+                    }
+                    <MudTextField T="string" Label="E-Mail oder Benutzername" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_request.UserNameOrEmail" For="@(() => _request.UserNameOrEmail)" />
+                    <MudTextField T="string" Label="Passwort" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Password" @bind-Value="_request.Password" For="@(() => _request.Password)" />
+                    <ValidationSummary />
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2" ButtonType="ButtonType.Submit" Disabled="_isSubmitting">
+                        @_buttonText
+                    </MudButton>
+                </MudStack>
+            </EditForm>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private readonly LoginRequest _request = new();
+    private bool _isSubmitting;
+    private string _errorMessage = string.Empty;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string _buttonText => _isSubmitting ? "Anmeldung laeuft..." : "Anmelden";
+
+    private async Task LoginAsync()
+    {
+        _isSubmitting = true;
+        _errorMessage = string.Empty;
+
+        try
+        {
+            await ApiClient.LoginAsync(_request.UserNameOrEmail, _request.Password);
+            var target = string.IsNullOrWhiteSpace(ReturnUrl) ? "/dashboard" : ReturnUrl!;
+            Navigation.NavigateTo(target, forceLoad: true);
+        }
+        catch (ApiRequestException exception)
+        {
+            _errorMessage = exception.Errors.Count > 0
+                ? string.Join(" ", exception.Errors)
+                : exception.Message;
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+}

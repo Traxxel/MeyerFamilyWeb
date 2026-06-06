@@ -1,0 +1,30 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Fehler</PageTitle>
+
+<MudPaper Class="hero-panel" Elevation="0">
+    <div class="kicker">Fehlerseite</div>
+    <MudText Typo="Typo.h3" Class="mb-2">Beim Verarbeiten der Anfrage ist ein Fehler aufgetreten.</MudText>
+    <MudText Typo="Typo.body1" Class="mud-text-secondary mb-4">Die technische Fehlerseite ist jetzt im selben Designsystem vorbereitet und kann spaeter um Logging-Hinweise oder Support-Infos erweitert werden.</MudText>
+
+    @if (ShowRequestId)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+            Request ID: <code>@RequestId</code>
+        </MudAlert>
+    }
+</MudPaper>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+    private bool ShowRequestId => !string.IsNullOrWhiteSpace(RequestId);
+
+    protected override void OnInitialized()
+    {
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    }
+}

@@ -1,0 +1,50 @@
+@page "/"
+
+<PageTitle>Start</PageTitle>
+
+<MudStack Spacing="3">
+    <MudPaper Class="hero-panel" Elevation="0">
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="8">
+                <div class="kicker">Paket 2 abgeschlossen</div>
+                <MudText Typo="Typo.h2" Class="mb-3">Die XXXYYYZZZ ist jetzt als kompletter Vertikalschnitt erlebbar.</MudText>
+                <MudText Typo="Typo.body1" Class="mb-4 mud-text-secondary">
+                    Login, Rollen, Benutzerverwaltung, Projekt-CRUD, Validierung und Betriebsbausteine greifen jetzt ineinander. Damit haben wir nicht nur Platzhalter, sondern einen lauffaehigen Kern.
+                </MudText>
+                <MudStack Row="true" Spacing="2">
+                    <MudChip T="string" Color="Color.Primary" Variant="Variant.Filled">MudBlazor 9.2.0</MudChip>
+                    <MudChip T="string" Color="Color.Secondary" Variant="Variant.Outlined">.NET 10</MudChip>
+                    <MudChip T="string" Color="Color.Tertiary" Variant="Variant.Outlined">Mehrprojekt-Loesung</MudChip>
+                </MudStack>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="section-card pa-5" Elevation="0">
+                    <MudText Typo="Typo.overline" Color="Color.Secondary">Status</MudText>
+                    <div class="metric-value mt-2">16</div>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">Pakete vom Grundgeruest bis zu Auth, CRUD, Tests und Deployment sind im aktuellen Stand abgedeckt.</MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <MudGrid Spacing="3">
+        <MudItem xs="12" md="4">
+            <MudPaper Class="section-card pa-5" Elevation="0">
+                <MudText Typo="Typo.h6">Bereit fuer Auth</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Die Login-Seite spricht die API an, gemeinsame Cookies verbinden Web und API, und geschuetzte Routen leiten sauber zum Login um.</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="section-card pa-5" Elevation="0">
+                <MudText Typo="Typo.h6">Admin und Fachmodul</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Admins verwalten Benutzer, Rollen und Passwort-Resets. Das Projektmodul liefert eine erste wiederverwendbare CRUD-Blaupause.</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="4">
+            <MudPaper Class="section-card pa-5" Elevation="0">
+                <MudText Typo="Typo.h6">Qualitaet und Betrieb</MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Validierung, Logging, Sicherheitsbausteine, Tests und Deployment-Dokumentation liegen jetzt im selben Strang statt als spaetere Extras.</MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudStack>

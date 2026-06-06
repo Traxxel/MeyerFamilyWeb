@@ -1,0 +1,241 @@
+@page "/admin/users"
+@attribute [Authorize(Roles = "Admin")]
+@inject BrowserApiClient ApiClient
+@inject ISnackbar Snackbar
+
+<PageTitle>Benutzerverwaltung</PageTitle>
+
+@if (_isLoading)
+{
+    <LoadingState Label="Benutzerverwaltung startet" />
+}
+else
+{
+    <MudGrid Spacing="3">
+        <MudItem xs="12" lg="8">
+            <MudPaper Class="section-card pa-5" Elevation="0">
+                <MudText Typo="Typo.h5" Class="mb-3">Benutzer</MudText>
+                <MudTable Items="_users" Dense="true" Hover="true">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>E-Mail</MudTh>
+                        <MudTh>Status</MudTh>
+                        <MudTh>Rollen</MudTh>
+                        <MudTh>Aktionen</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Name">@context.DisplayName</MudTd>
+                        <MudTd DataLabel="E-Mail">@context.Email</MudTd>
+                        <MudTd DataLabel="Status">@($"{context.Status} / {(context.IsActive ? "Aktiv" : "Inaktiv")}")</MudTd>
+                        <MudTd DataLabel="Rollen">@string.Join(", ", context.Roles)</MudTd>
+                        <MudTd>
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => StartEdit(context))">Bearbeiten</MudButton>
+                            <MudButton Variant="Variant.Text" Color="Color.Secondary" OnClick="@(() => SelectForPasswordReset(context))">Passwort</MudButton>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" lg="4">
+            <MudPaper Class="section-card pa-5 mb-3" Elevation="0">
+                <MudText Typo="Typo.h6">@(_editingUserId.HasValue ? "Benutzer bearbeiten" : "Benutzer anlegen")</MudText>
+                <EditForm Model="_userForm" FormName="admin-user" OnValidSubmit="SaveUserAsync">
+                    <DataAnnotationsValidator />
+                    <MudStack Spacing="2" Class="mt-3">
+                        @if (_userFormError.Length > 0)
+                        {
+                            <MudAlert Severity="Severity.Error">@_userFormError</MudAlert>
+                        }
+                        <MudTextField T="string" Label="Benutzername" Variant="Variant.Outlined" @bind-Value="_userForm.UserName" For="@(() => _userForm.UserName)" />
+                        <MudTextField T="string" Label="E-Mail" Variant="Variant.Outlined" @bind-Value="_userForm.Email" For="@(() => _userForm.Email)" />
+                        <MudTextField T="string" Label="Anzeigename" Variant="Variant.Outlined" @bind-Value="_userForm.DisplayName" />
+                        @if (!_editingUserId.HasValue)
+                        {
+                            <MudTextField T="string" Label="Startpasswort" Variant="Variant.Outlined" InputType="InputType.Password" @bind-Value="_createPassword" For="@(() => _createPassword)" />
+                        }
+                        <MudSelect T="string" Label="Status" Variant="Variant.Outlined" @bind-Value="_userForm.Status">
+                            @foreach (var status in _userStatuses)
+                            {
+                                <MudSelectItem Value="@status">@status</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudCheckBox T="bool" @bind-Value="_userForm.IsActive" Label="Benutzer aktiv" />
+                        <MudSelect T="string" Label="Rollen" MultiSelection="true" Variant="Variant.Outlined" SelectedValues="_selectedRoles" SelectedValuesChanged="OnRolesChanged">
+                            @foreach (var role in _roles)
+                            {
+                                <MudSelectItem Value="@role.Name">@role.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <ValidationSummary />
+                        <MudStack Row="true" Spacing="2">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit">Speichern</MudButton>
+                            <MudButton Variant="Variant.Text" OnClick="ResetUserForm">Zuruecksetzen</MudButton>
+                        </MudStack>
+                    </MudStack>
+                </EditForm>
+            </MudPaper>
+
+            <MudPaper Class="section-card pa-5" Elevation="0">
+                <MudText Typo="Typo.h6">Passwort zuruecksetzen</MudText>
+                @if (_selectedUserForPasswordReset is null)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mt-3">Waehle zuerst einen Benutzer aus der Tabelle.</MudAlert>
+                }
+                else
+                {
+                    <EditForm Model="_passwordResetForm" FormName="admin-password-reset" OnValidSubmit="ResetPasswordAsync">
+                        <DataAnnotationsValidator />
+                        <MudStack Spacing="2" Class="mt-3">
+                            <MudText Typo="Typo.body2">Fuer: @_selectedUserForPasswordReset.DisplayName</MudText>
+                            @if (_passwordResetError.Length > 0)
+                            {
+                                <MudAlert Severity="Severity.Error">@_passwordResetError</MudAlert>
+                            }
+                            <MudTextField T="string" Label="Neues Passwort" Variant="Variant.Outlined" InputType="InputType.Password" @bind-Value="_passwordResetForm.NewPassword" For="@(() => _passwordResetForm.NewPassword)" />
+                            <ValidationSummary />
+                            <MudButton Variant="Variant.Filled" Color="Color.Secondary" ButtonType="ButtonType.Submit">Passwort setzen</MudButton>
+                        </MudStack>
+                    </EditForm>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private readonly UpdateUserRequest _userForm = new()
+    {
+        IsActive = true,
+        Status = "Active"
+    };
+
+    private readonly ResetUserPasswordRequest _passwordResetForm = new();
+    private readonly string[] _userStatuses = ["Inactive", "Active", "Locked"];
+    private IReadOnlyCollection<UserListItemResponse> _users = Array.Empty<UserListItemResponse>();
+    private IReadOnlyCollection<RoleOptionResponse> _roles = Array.Empty<RoleOptionResponse>();
+    private IReadOnlyCollection<string> _selectedRoles = Array.Empty<string>();
+    private bool _isLoading = true;
+    private bool _loaded;
+    private Guid? _editingUserId;
+    private string _createPassword = string.Empty;
+    private string _userFormError = string.Empty;
+    private string _passwordResetError = string.Empty;
+    private UserListItemResponse? _selectedUserForPasswordReset;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _loaded)
+        {
+            return;
+        }
+
+        _loaded = true;
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _roles = await ApiClient.GetAsync<RoleOptionResponse[]>("/api/users/roles");
+        _users = await ApiClient.GetAsync<UserListItemResponse[]>("/api/users");
+        _isLoading = false;
+    }
+
+    private async Task SaveUserAsync()
+    {
+        try
+        {
+            _userForm.Roles = _selectedRoles.ToArray();
+
+            if (_editingUserId.HasValue)
+            {
+                await ApiClient.PutAsync<UpdateUserRequest, UserListItemResponse>($"/api/users/{_editingUserId}", _userForm);
+                Snackbar.Add("Benutzer aktualisiert.", Severity.Success);
+            }
+            else
+            {
+                var createRequest = new CreateUserRequest
+                {
+                    UserName = _userForm.UserName,
+                    Email = _userForm.Email,
+                    DisplayName = _userForm.DisplayName,
+                    Password = _createPassword,
+                    IsActive = _userForm.IsActive,
+                    Roles = _userForm.Roles
+                };
+
+                await ApiClient.PostAsync<CreateUserRequest, UserListItemResponse>("/api/users", createRequest);
+                Snackbar.Add("Benutzer angelegt.", Severity.Success);
+            }
+
+            ResetUserForm();
+            await LoadAsync();
+            StateHasChanged();
+        }
+        catch (ApiRequestException exception)
+        {
+            _userFormError = exception.Errors.Count > 0 ? string.Join(" ", exception.Errors) : exception.Message;
+        }
+    }
+
+    private async Task ResetPasswordAsync()
+    {
+        if (_selectedUserForPasswordReset is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await ApiClient.PostAsync($"/api/users/{_selectedUserForPasswordReset.UserId}/reset-password", _passwordResetForm);
+            Snackbar.Add("Passwort zurueckgesetzt.", Severity.Success);
+            _passwordResetForm.NewPassword = string.Empty;
+            _passwordResetError = string.Empty;
+        }
+        catch (ApiRequestException exception)
+        {
+            _passwordResetError = exception.Errors.Count > 0 ? string.Join(" ", exception.Errors) : exception.Message;
+        }
+    }
+
+    private void StartEdit(UserListItemResponse user)
+    {
+        _editingUserId = user.UserId;
+        _userForm.UserName = user.UserName;
+        _userForm.Email = user.Email;
+        _userForm.DisplayName = user.DisplayName;
+        _userForm.IsActive = user.IsActive;
+        _userForm.Status = user.Status;
+        _selectedRoles = user.Roles.ToArray();
+        _userFormError = string.Empty;
+        _createPassword = string.Empty;
+    }
+
+    private void SelectForPasswordReset(UserListItemResponse user)
+    {
+        _selectedUserForPasswordReset = user;
+        _passwordResetError = string.Empty;
+        _passwordResetForm.NewPassword = string.Empty;
+    }
+
+    private void ResetUserForm()
+    {
+        _editingUserId = null;
+        _userForm.UserName = string.Empty;
+        _userForm.Email = string.Empty;
+        _userForm.DisplayName = string.Empty;
+        _userForm.IsActive = true;
+        _userForm.Status = "Active";
+        _selectedRoles = Array.Empty<string>();
+        _createPassword = string.Empty;
+        _userFormError = string.Empty;
+    }
+
+    private Task OnRolesChanged(IReadOnlyCollection<string> roles)
+    {
+        _selectedRoles = roles.ToArray();
+        return Task.CompletedTask;
+    }
+}
